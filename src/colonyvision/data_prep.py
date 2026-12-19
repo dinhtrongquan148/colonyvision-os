@@ -12,6 +12,7 @@ CLI usage:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
 from pathlib import Path
@@ -232,13 +233,15 @@ def download_file(
     expected_size: int | None = None,
     timeout: int = 60,
     retries: int = 3,
+    quiet: bool = False,
 ) -> Path:
     """Download a file with caching, atomic rename, and retry backoff."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     if dest_path.is_file():
         actual_size = dest_path.stat().st_size
         if actual_size > 0 and (expected_size is None or actual_size == expected_size):
-            print(f"[ColonyVision] Using cached file: {dest_path.name} ({actual_size:,} bytes)")
+            if not quiet:
+                print(f"[ColonyVision] Using cached file: {dest_path.name} ({actual_size:,} bytes)")
             return dest_path
 
     tmp_path = dest_path.with_suffix(dest_path.suffix + ".part")
@@ -250,7 +253,8 @@ def download_file(
             headers={"User-Agent": "ColonyVision-OS/0.1 (CC-BY-4.0 dataset prep)"},
         )
         try:
-            print(f"[ColonyVision] Downloading {dest_path.name} (attempt {attempt}/{retries})...")
+            if not quiet:
+                print(f"[ColonyVision] Downloading {dest_path.name} (attempt {attempt}/{retries})...")
             with urllib.request.urlopen(req, timeout=timeout) as resp, tmp_path.open("wb") as out:
                 shutil.copyfileobj(resp, out, length=1024 * 1024)
             tmp_path.replace(dest_path)
@@ -322,8 +326,13 @@ def _discover_local_sources(raw_dir: Path) -> tuple[list[Path], dict[str, Path],
     return images, yolo_labels, coco_json
 
 
-def download_makrai_raw(raw_dir: Path, *, article_id: int = FIGSHARE_ARTICLE_ID) -> None:
-    """Download and extract Makrai dataset files via Figshare REST API."""
+def download_makrai_raw(
+    raw_dir: Path,
+    *,
+    article_id: int = FIGSHARE_ARTICLE_ID,
+    max_workers: int = 12,
+) -> None:
+    """Download and extract Makrai dataset files in parallel via Figshare REST API."""
     raw_dir.mkdir(parents=True, exist_ok=True)
     extract_root = raw_dir / "extracted"
 
@@ -354,14 +363,34 @@ def download_makrai_raw(raw_dir: Path, *, article_id: int = FIGSHARE_ARTICLE_ID)
             f"Available files: {[f.get('name') for f in files]}"
         )
 
-    for entry in selected:
+    total = len(selected)
+    print(f"[ColonyVision] Syncing {total} Makrai files from Figshare ({max_workers} threads)...")
+
+    def _fetch_one(entry: dict[str, Any]) -> Path:
         name = str(entry["name"])
         dl_url = str(entry["download_url"])
         size = int(entry["size"]) if entry.get("size") else None
-        local_path = download_file(dl_url, raw_dir / name, expected_size=size)
+        dest = raw_dir / name
+        if dest.is_file() and dest.stat().st_size > 0 and (size is None or dest.stat().st_size == size):
+            return dest
+        return download_file(dl_url, dest, expected_size=size, quiet=True)
+
+    downloaded_paths: list[Path] = []
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futures = [pool.submit(_fetch_one, entry) for entry in selected]
+        done = 0
+        for fut in as_completed(futures):
+            downloaded_paths.append(fut.result())
+            done += 1
+            if done % 50 == 0 or done == total:
+                print(f"[ColonyVision] Progress: {done}/{total} files ready")
+
+    for local_path in downloaded_paths:
         if local_path.suffix.lower() == ".zip":
             print(f"[ColonyVision] Extracting {local_path.name}...")
             extract_zip_safe(local_path, extract_root)
+
+    (raw_dir / ".download_complete").write_text("ok\n", encoding="utf-8")
 
 
 def convert_coco_to_yolo(
@@ -461,10 +490,15 @@ def prepare_makrai_dataset(
 
     images, yolo_labels, coco_json = _discover_local_sources(resolved_raw)
 
-    # Download from Figshare only if local raw cache is incomplete
+    # Download from Figshare if default cache is not marked complete, or if custom raw_dir is incomplete
     has_yolo = bool(images) and any(img.stem in yolo_labels for img in images)
     has_coco = bool(images) and coco_json is not None
-    if not (has_yolo or has_coco):
+    needs_download = (
+        not (has_yolo or has_coco)
+        if raw_dir is not None
+        else not (resolved_raw / ".download_complete").is_file()
+    )
+    if needs_download:
         download_makrai_raw(resolved_raw, article_id=article_id)
         images, yolo_labels, coco_json = _discover_local_sources(resolved_raw)
         has_yolo = bool(images) and any(img.stem in yolo_labels for img in images)

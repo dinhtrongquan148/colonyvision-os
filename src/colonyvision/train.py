@@ -96,7 +96,10 @@ def train_and_export(
         train_params["epochs"] = int(epochs_override)
 
     if output_dir is not None:
-        train_params["project"] = str(output_dir)
+        train_params["project"] = str(output_dir.resolve())
+    else:
+        # Resolve relative project path so Ultralytics 8.4+ does not double-prefix runs/detect/runs/detect
+        train_params["project"] = str(Path(train_params.get("project", "runs/detect")).resolve())
 
     model = YOLO(model_name)
     results = model.train(data=data_yaml, **train_params, **augment_params)
