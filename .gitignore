@@ -1,0 +1,41 @@
+# Datasets & local artifacts (NEVER commit)
+data/
+datasets/
+runs/
+outputs/
+
+# Model weights & binaries
+*.pt
+*.pth
+*.onnx
+*.onnx.data
+*.engine
+*.tflite
+
+# Secrets & environment
+.env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Frontend
+node_modules/
+app/node_modules/
+dist/
+app/dist/
+.vercel/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

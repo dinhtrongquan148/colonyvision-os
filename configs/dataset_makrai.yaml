@@ -1,0 +1,11 @@
+# Dataset configuration template for Makrai Petri Dish Colony Dataset
+# License: CC BY 4.0 (Commercial-safe — see docs/dataset_licenses.md)
+# NOTE: Never commit image/label files into Git. Download only on Colab/Kaggle.
+
+path: data/makrai_yolo
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: colony

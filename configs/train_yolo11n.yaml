@@ -1,0 +1,44 @@
+# ColonyVision-OS — YOLO11n Training & ONNX Export Configuration
+# Tuned for Google Colab / Kaggle NVIDIA T4 (16GB VRAM)
+
+model: yolo11n.pt
+data: configs/dataset_makrai.yaml
+
+train:
+  epochs: 100
+  imgsz: 640
+  batch: 16
+  device: 0
+  workers: 2
+  patience: 25
+  optimizer: auto
+  lr0: 0.01
+  lrf: 0.01
+  cos_lr: true
+  amp: true
+  cache: false
+  seed: 42
+  project: runs/detect
+  name: colonyvision_yolo11n
+  exist_ok: true
+
+# Light microbiology-safe augmentations (preserve small circular colonies)
+augment:
+  hsv_h: 0.015
+  hsv_s: 0.4
+  hsv_v: 0.3
+  degrees: 180.0
+  translate: 0.05
+  scale: 0.2
+  fliplr: 0.5
+  flipud: 0.5
+  mosaic: 0.5
+  mixup: 0.0
+
+export:
+  format: onnx
+  opset: 12
+  imgsz: 640
+  simplify: true
+  dynamic: false
+  half: false
