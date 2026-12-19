@@ -1,11 +1,14 @@
-# Dataset configuration template for Makrai Petri Dish Colony Dataset
+# Dataset configuration template for Makrai et al. (2023) Petri Dish Colony Dataset
 # License: CC BY 4.0 (Commercial-safe — see docs/dataset_licenses.md)
 # NOTE: Never commit image/label files into Git. Download only on Colab/Kaggle.
+# On Colab, `python -m colonyvision.data_prep --output-dir /content/data/makrai_yolo`
+# auto-generates `/content/data/makrai_yolo/dataset.yaml`, which is passed via `--data`.
 
 path: data/makrai_yolo
 train: images/train
 val: images/val
 test: images/test
+nc: 1
 
 names:
   0: colony

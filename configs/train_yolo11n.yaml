@@ -2,7 +2,8 @@
 # Tuned for Google Colab / Kaggle NVIDIA T4 (16GB VRAM)
 
 model: yolo11n.pt
-data: configs/dataset_makrai.yaml
+# Default dataset YAML (overridden on Colab via `--data /content/data/makrai_yolo/dataset.yaml`)
+data: data/makrai_yolo/dataset.yaml
 
 train:
   epochs: 100
